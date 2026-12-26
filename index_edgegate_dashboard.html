@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EdgeGate | 边缘网关监控</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --panel: #111b2e;
+      --panel-soft: #15223a;
+      --border: #24334d;
+      --text: #e7eefb;
+      --muted: #8292ad;
+      --cyan: #42d6e8;
+      --blue: #659cff;
+      --green: #39d98a;
+      --red: #ff667a;
+      --amber: #f6bd60;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 15% 0%, #172746 0, transparent 32%), var(--bg);
+      color: var(--text);
+      font-family: Inter, "Microsoft YaHei", system-ui, sans-serif;
+    }
+    .shell { width: min(1180px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 42px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 26px; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .logo {
+      width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+      color: #07131f; font-weight: 900; font-size: 19px;
+      background: linear-gradient(135deg, var(--cyan), var(--blue));
+      box-shadow: 0 8px 28px #42d6e833;
+    }
+    h1 { margin: 0; font-size: 21px; letter-spacing: .3px; }
+    .subtitle { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .connection {
+      display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px;
+      border: 1px solid var(--border); border-radius: 999px; color: var(--muted);
+      background: #111b2ecc; font-size: 12px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px currentColor; }
+    .connection.online { color: var(--green); }
+    .connection.online .dot { background: var(--green); }
+    .connection.offline { color: var(--red); }
+    .connection.offline .dot { background: var(--red); }
+    .section-title { margin: 24px 0 12px; color: #aebbd0; font-size: 13px; font-weight: 600; letter-spacing: .8px; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .panel, .metric {
+      background: linear-gradient(145deg, #14213a, #101a2c);
+      border: 1px solid var(--border); border-radius: 16px;
+      box-shadow: 0 12px 30px #00000020;
+    }
+    .metric { padding: 18px 20px; min-height: 132px; }
+    .metric-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .metric-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #42d6e81a; color: var(--cyan); font-size: 16px; }
+    .metric-value { margin-top: 12px; font-size: 31px; font-weight: 700; letter-spacing: -.8px; }
+    .metric-value small { margin-left: 5px; color: var(--muted); font-size: 13px; font-weight: 500; }
+    .metric-note { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .panel { padding: 18px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .panel-title { font-size: 14px; font-weight: 650; }
+    .panel-subtitle { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .legend { display: flex; gap: 14px; color: var(--muted); font-size: 11px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); }
+    .legend .humidity { background: var(--blue); }
+    .chart-wrap { position: relative; width: 100%; height: 290px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .lower { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 470px; font-size: 12px; }
+    th { color: var(--muted); font-weight: 600; text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 12px 10px; border-bottom: 1px solid #24334d99; color: #d4deed; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .status { display: inline-flex; align-items: center; gap: 6px; }
+    .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+    .status.ALARM { color: var(--red); }
+    .status.ALARM::before { background: var(--red); }
+    .status.RUN { color: var(--green); }
+    .empty { color: var(--muted); text-align: center; padding: 26px 10px; }
+    .system-list { display: grid; gap: 0; }
+    .system-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid #24334d99; font-size: 12px; }
+    .system-row:last-child { border-bottom: 0; }
+    .system-label { color: var(--muted); }
+    .system-value { color: #dce7f7; text-align: right; }
+    .ok { color: var(--green); }
+    .warn { color: var(--amber); }
+    footer { margin-top: 18px; color: #65748d; font-size: 11px; text-align: right; }
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 24px, 600px); padding-top: 18px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .metrics { grid-template-columns: 1fr; }
+      .metric { min-height: 112px; }
+      .lower { grid-template-columns: 1fr; }
+      .chart-wrap { height: 245px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <div class="logo">EG</div>
+        <div>
+          <h1>EdgeGate 监控中心</h1>
+          <div class="subtitle">边缘设备数据采集与运行状态监测</div>
+        </div>
+      </div>
+      <div id="connection" class="connection"><span class="dot"></span><span id="connectionText">正在连接后端...</span></div>
+    </header>
+
+    <div class="section-title">实时数据概览</div>
+    <section class="metrics">
+      <article class="metric">
+        <div class="metric-top"><span>当前温度</span><span class="metric-icon">℃</span></div>
+        <div class="metric-value" id="temperature">--<small>℃</small></div>
+        <div class="metric-note">最近一次采集值</div>
+      </article>
+      <article class="metric">
+        <div class="metric-top"><span>当前湿度</span><span class="metric-icon">％</span></div>
+        <div class="metric-value" id="humidity">--<small>%</small></div>
+        <div class="metric-note">最近一次采集值</div>
+      </article>
+      <article class="metric">
+        <div class="metric-top"><span>数据记录</span><span class="metric-icon">▤</span></div>
+        <div class="metric-value" id="recordCount">0<small>条</small></div>
+        <div class="metric-note">当前接口返回的记录数量</div>
+      </article>
+    </section>
+
+    <div class="section-title">数据趋势</div>
+    <section class="panel">
+      <div class="panel-head">
+        <div><div class="panel-title">温湿度变化曲线</div><div class="panel-subtitle">最近一次接口返回的数据</div></div>
+        <div class="legend"><span><i></i>温度</span><span><i class="humidity"></i>湿度</span></div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart"></canvas></div>
+    </section>
+
+    <div class="section-title">运行信息</div>
+    <section class="lower">
+      <article class="panel">
+        <div class="panel-head"><div><div class="panel-title">最近数据记录</div><div class="panel-subtitle">按采集时间倒序显示</div></div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>时间</th><th>温度 (℃)</th><th>湿度 (%)</th><th>状态</th></tr></thead>
+            <tbody id="rows"><tr><td colspan="4" class="empty">等待数据...</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><div><div class="panel-title">系统状态</div><div class="panel-subtitle">前端可观测信息</div></div></div>
+        <div class="system-list">
+          <div class="system-row"><span class="system-label">后端接口</span><span class="system-value warn" id="apiState">检测中</span></div>
+          <div class="system-row"><span class="system-label">最新数据时间</span><span class="system-value" id="lastDataTime">暂无</span></div>
+          <div class="system-row"><span class="system-label">最近刷新时间</span><span class="system-value" id="lastRefresh">--</span></div>
+          <div class="system-row"><span class="system-label">最新数据状态</span><span class="system-value" id="latestStatus">--</span></div>
+          <div class="system-row"><span class="system-label">刷新间隔</span><span class="system-value">2 秒</span></div>
+        </div>
+      </article>
+    </section>
+    <footer>EdgeGate · Local Monitoring Dashboard</footer>
+  </main>
+
+  <script>
+    const API_URL = "/api/latest";
+    const REFRESH_INTERVAL = 2000;
+    let latestRows = [];
+
+    function setConnection(online, message) {
+      const badge = document.getElementById("connection");
+      badge.classList.toggle("online", online);
+      badge.classList.toggle("offline", !online);
+      document.getElementById("connectionText").textContent = message;
+      document.getElementById("apiState").textContent = online ? "正常" : "连接失败";
+      document.getElementById("apiState").className = "system-value " + (online ? "ok" : "warn");
+    }
+
+    function formatNumber(value, digits) {
+      const number = Number(value);
+      return Number.isFinite(number) ? number.toFixed(digits) : "--";
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById("rows");
+      tbody.replaceChildren();
+
+      if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.className = "empty";
+        td.textContent = "接口已连接，暂时没有数据";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      rows.slice().reverse().forEach((record) => {
+        const tr = document.createElement("tr");
+        [record.time ?? "--", formatNumber(record.temp, 2), formatNumber(record.humi, 1)].forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+        const statusCell = document.createElement("td");
+        const status = document.createElement("span");
+        status.className = "status " + (record.status === "ALARM" ? "ALARM" : "RUN");
+        status.textContent = record.status ?? "UNKNOWN";
+        statusCell.appendChild(status);
+        tr.appendChild(statusCell);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderOverview(rows) {
+      document.getElementById("recordCount").innerHTML = `${rows.length}<small>条</small>`;
+      if (!rows.length) {
+        document.getElementById("temperature").innerHTML = `--<small>℃</small>`;
+        document.getElementById("humidity").innerHTML = `--<small>%</small>`;
+        document.getElementById("lastDataTime").textContent = "暂无";
+        document.getElementById("latestStatus").textContent = "--";
+        return;
+      }
+      const latest = rows[rows.length - 1];
+      document.getElementById("temperature").innerHTML = `${formatNumber(latest.temp, 2)}<small>℃</small>`;
+      document.getElementById("humidity").innerHTML = `${formatNumber(latest.humi, 1)}<small>%</small>`;
+      document.getElementById("lastDataTime").textContent = latest.time ?? "未知";
+      document.getElementById("latestStatus").textContent = latest.status ?? "UNKNOWN";
+    }
+
+    function drawChart(rows) {
+      const canvas = document.getElementById("chart");
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      const width = Math.max(300, rect.width);
+      const height = Math.max(180, rect.height);
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      if (rows.length < 2) {
+        ctx.fillStyle = "#8292ad";
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("至少需要两条数据才能绘制趋势曲线", width / 2, height / 2);
+        return;
+      }
+
+      const pad = { left: 42, right: 18, top: 18, bottom: 28 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const tempValues = rows.map(r => Number(r.temp)).filter(Number.isFinite);
+      const humiValues = rows.map(r => Number(r.humi)).filter(Number.isFinite);
+      if (tempValues.length < 2 || humiValues.length < 2) return;
+
+      const tempMin = Math.min(...tempValues), tempMax = Math.max(...tempValues);
+      const humiMin = Math.min(...humiValues), humiMax = Math.max(...humiValues);
+      const tempRange = Math.max(tempMax - tempMin, 1);
+      const humiRange = Math.max(humiMax - humiMin, 1);
+      const tempLo = tempMin - tempRange * 0.15, tempHi = tempMax + tempRange * 0.15;
+      const humiLo = humiMin - humiRange * 0.15, humiHi = humiMax + humiRange * 0.15;
+
+      ctx.font = "10px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + plotH * i / 4;
+        ctx.strokeStyle = "#263650";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(width - pad.right, y); ctx.stroke();
+        const value = tempHi - (tempHi - tempLo) * i / 4;
+        ctx.fillStyle = "#8292ad";
+        ctx.fillText(value.toFixed(1), pad.left - 8, y);
+      }
+
+      function plot(key, min, max, color) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        let started = false;
+        rows.forEach((r, i) => {
+          const value = Number(r[key]);
+          if (!Number.isFinite(value)) return;
+          const x = pad.left + plotW * i / (rows.length - 1);
+          const y = pad.top + plotH * (1 - (value - min) / (max - min));
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+      plot("temp", tempLo, tempHi, "#42d6e8");
+      plot("humi", humiLo, humiHi, "#659cff");
+
+      ctx.fillStyle = "#8292ad";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("温度刻度按左侧数值显示；湿度曲线按自身范围归一化", pad.left, height - 5);
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch(API_URL, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error("接口返回格式不是数组");
+
+        latestRows = data;
+        setConnection(true, "后端连接正常");
+        renderOverview(data);
+        renderTable(data);
+        drawChart(data);
+        document.getElementById("lastRefresh").textContent = new Date().toLocaleTimeString();
+      } catch (error) {
+        setConnection(false, "后端连接失败");
+        document.getElementById("lastRefresh").textContent = new Date().toLocaleTimeString();
+        console.error("EdgeGate 数据刷新失败：", error);
+      }
+    }
+
+    window.addEventListener("resize", () => drawChart(latestRows));
+    refresh();
+    setInterval(refresh, REFRESH_INTERVAL);
+  </script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>EdgeGate 监测</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px; background: #111; color: #eee; }
+  h2   { margin: 0 0 6px; }
+  #meta{ color: #888; font-size: 13px; margin-bottom: 12px; }
+  canvas { margin: 8px 0 20px; background: #0a0a0a; border-radius: 6px; display: block; }
+  table{ border-collapse: collapse; width: 100%; max-width: 680px; }
+  th, td { padding: 8px 14px; border-bottom: 1px solid #2a2a2a; text-align: left; }
+  th    { color: #7cf; font-weight: 600; }
+  .RUN  { color: #4d6; }
+  .ALARM{ color: #f55; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h2>EdgeGate 温度监测</h2>
+  <div id="meta">连接中...</div>
+
+  <canvas id="chart" width="680" height="240"></canvas>
+
+  <table>
+    <thead>
+      <tr><th>时间</th><th>温度 (℃)</th><th>湿度 (%)</th><th>状态</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+<script>
+async function refresh() {
+  try {
+    const resp = await fetch("/api/latest");
+    const data = await resp.json();
+    render(data);
+    drawChart(data);
+    document.getElementById("meta").textContent =
+      "共 " + data.length + " 条 · " + new Date().toLocaleTimeString();
+  } catch (e) {
+    document.getElementById("meta").textContent = "连接失败：" + e;
+  }
+}
+
+function render(rows) {
+  const tbody = document.getElementById("rows");
+  tbody.innerHTML = "";
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    const tr = document.createElement("tr");
+    tr.innerHTML =
+      "<td>" + r.time + "</td>" +
+      "<td>" + r.temp.toFixed(2) + "</td>" +
+      "<td>" + r.humi + "</td>" +
+      "<td class='" + r.status + "'>" + r.status + "</td>";
+    tbody.appendChild(tr);
+  }
+}
+
+function drawChart(rows) {
+  const cv  = document.getElementById("chart");
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  if (rows.length < 2) return;
+
+  const temps = rows.map(function (r) { return r.temp; });
+  let lo = Math.min.apply(null, temps), hi = Math.max.apply(null, temps);
+  if (hi - lo < 2) { const m = (hi + lo) / 2; lo = m - 1; hi = m + 1; }
+
+  const padL = 46, padR = 12, padT = 14, padB = 26;
+  const pw = W - padL - padR, ph = H - padT - padB;
+
+  ctx.strokeStyle = "#2a2a2a";
+  ctx.fillStyle   = "#888";
+  ctx.font        = "11px sans-serif";
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + ph * i / 4;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    const v = hi - (hi - lo) * i / 4;
+    ctx.fillText(v.toFixed(1) + "℃", 4, y + 4);
+  }
+
+  ctx.strokeStyle = "#4dc";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < rows.length; i++) {
+    const x = padL + pw * i / (rows.length - 1);
+    const y = padT + ph * (1 - (rows[i].temp - lo) / (hi - lo));
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
