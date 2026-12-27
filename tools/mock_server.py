@@ -1,3 +1,4 @@
+# 仅用于没有板子时预览前端（使用假数据）。真实运行请用板子上的 web.py + client.py。
 
 import json
 import random

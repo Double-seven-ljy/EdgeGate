@@ -3,9 +3,8 @@ import os#引入数据包
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import storage #引入自己的代码，创建信息存储
 
-BASE = os.path.dirname(os.path.abspath(__file__))# 页面文件路径
-#PAGE = os.path.join(BASE, "index.html")# 本文件所在目录PAGE = os.path.join(BASE, "index.html")   
-PAGE = os.path.join(BASE, "index_edgegate_dashboard.html")
+BASE = os.path.dirname(os.path.abspath(__file__))   # 本文件所在目录
+PAGE = os.path.join(BASE, "index_edgegate_dashboard.html")   # 前端页面（由 web.py 读取真实 CSV 数据）
 
 #读CSV文件，返回最近n条数据
 def read_last(n=20):
