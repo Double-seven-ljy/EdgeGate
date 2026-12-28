@@ -7,3 +7,4 @@ data/
 *.csv
 *.csv.1
 .DS_Store
+fault.txt

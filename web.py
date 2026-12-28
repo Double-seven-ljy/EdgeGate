@@ -1,7 +1,7 @@
 import json
-import os#引入数据包
+import os  # 路径与文件判断
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-import storage #引入自己的代码，创建信息存储
+import storage  # 自己写的存储模块
 
 BASE = os.path.dirname(os.path.abspath(__file__))   # 本文件所在目录
 PAGE = os.path.join(BASE, "index_edgegate_dashboard.html")   # 前端页面（由 web.py 读取真实 CSV 数据）
@@ -17,8 +17,11 @@ def read_last(n=20):
     for line in lines[1:]:#跳过表头从第一个取到最后
         parts = line.strip().split(",")
         if len(parts) == 4:
-            rows.append({"time": parts[0], "temp": float(parts[1]),
-                         "humi": int(parts[2]), "status": parts[3]})
+            try:
+                rows.append({"time": parts[0], "temp": float(parts[1]),
+                             "humi": int(parts[2]), "status": parts[3]})
+            except ValueError:
+                continue
     return rows[-n:]#取到最后n个
 
 
